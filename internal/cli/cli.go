@@ -315,7 +315,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	fs.StringVar(&configPath, "config", "addons.yaml", "Path to config file")
 	fs.StringVar(&configPath, "c", "addons.yaml", "Path to config file")
-	fs.BoolVar(&force, "force", false, "Overwrite existing file")
+	fs.BoolVar(&force, "force", false, "Overwrite an existing valid config file")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -325,6 +325,9 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "Error: %s already exists (pass --force to overwrite)\n", configPath)
 			return 1
 		}
+	} else if _, err := config.Load(configPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintf(stderr, "Error: %v\n", err)
+		return 1
 	}
 
 	if err := os.WriteFile(configPath, []byte(config.DefaultStarterYAML()), 0o644); err != nil {

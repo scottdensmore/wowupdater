@@ -52,11 +52,29 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("read config %s: %w", path, err)
 	}
 
-	var cfg Config
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	// Capture unrecognized top-level keys rather than letting the legacy
+	// provider sections disappear during a load/save round trip.
+	var doc struct {
+		Config `yaml:",inline"`
+		Extra  map[string]yaml.Node `yaml:",inline"`
+	}
+	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("parse config %s: %w", path, err)
 	}
-	return &cfg, nil
+
+	var legacy []string
+	for _, name := range []string{"WoWinterface", "Ace", "UiWoWnet"} {
+		if _, exists := doc.Extra[name]; exists {
+			legacy = append(legacy, name)
+		}
+	}
+	if len(legacy) > 0 {
+		return nil, fmt.Errorf("parse config %s: legacy addons configuration (sections: %s); "+
+			"back up the file and migrate manually: move WoWinterface entries to wowinterface, "+
+			"and find supported provider IDs for Ace and UiWoWnet entries",
+			path, strings.Join(legacy, ", "))
+	}
+	return &doc.Config, nil
 }
 
 // Save writes the configuration back to disk as clean YAML.

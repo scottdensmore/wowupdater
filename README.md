@@ -70,6 +70,22 @@ go install github.com/scottdensmore/wowupdater/cmd/wowupdater@latest
 
 ---
 
+## Migrating from the Ruby updater
+
+Back up your old `addons.yaml` before migrating it. The Go CLI rejects files
+containing `WoWinterface`, `Ace`, or `UiWoWnet` instead of silently skipping
+those sections or rewriting the file.
+
+- Move `WoWinterface` entries into the lowercase `wowinterface` section. If
+  both sections already exist, combine them and resolve duplicate names.
+- For `Ace` and `UiWoWnet` entries, look up each add-on on a supported
+  provider and use that provider's current ID or repository slug. Do not
+  copy the old IDs into a different provider's section unchanged.
+- Keep the backup for any entry you cannot migrate. After updating a copy,
+  use `wowupdater list -c path/to/migrated.yaml` to review it.
+
+---
+
 ## Commands
 
 | Command | Description |
