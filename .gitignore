@@ -32,3 +32,10 @@ ehthumbs.db
 .env
 .env.*
 !.env.example
+
+# Project-specific
+/wowupdater
+/wowupdater.exe
+/dist/
+*.test
+*.out

@@ -1,29 +1,122 @@
-#WoWUpdater#
-A ruby client to update addons for World of Warcraft. 
+# WoWUpdater
 
-##Background##
-A while back myself and Peter Provost wrote this updater to update our WoW addon directories for the game. We needed it to work on multiple platforms (Mac / Windows) and with multiple addon sites. We decided to use a yaml file to download the addons.
+[![CI](https://github.com/scottdensmore/wowupdater/actions/workflows/ci.yml/badge.svg)](https://github.com/scottdensmore/wowupdater/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.23%2B-00ADD8?logo=go&logoColor=white)
+![License](https://img.shields.io/badge/License-zlib-blue)
 
-##Configuration File###
-The yaml file is used to list each addon from the site you want to download.
+A fast, single-binary **World of Warcraft** addon updater written in Go. Configure your addons in a clean `addons.yaml` file and update across **Retail**, **Classic**, **Classic Era**, and **PTR/Beta** clients in parallel.
 
-##Usage##
-* ruby WoWUpdater.rb 
+---
 
-	This will update your addons based on the configuration file from the default World of Warcraft installation directory.
-	
-	* Parameters
-	
-		wowpath - The alternative path to your World of Warcraft installation
-		
+## Features
 
+- **Single Cross-Platform Binary** — Runs natively on macOS (Apple Silicon & Intel), Windows, and Linux with zero runtime dependencies.
+- **Parallel Updates** — Fetches metadata and downloads addon updates concurrently with configurable worker pools.
+- **Multi-Provider Support** — Supports **WoWInterface**, **GitHub Releases**, and **CurseForge** from one unified config.
+- **Flavor-Aware Path Resolution** — Automatically targets `_retail_`, `_classic_`, `_classic_era_`, `_ptr_`, `_xptr_`, `_beta_`, or `_classic_ptr_`.
+- **Safe Pure-Go Extraction** — Built-in `archive/zip` extraction with Zip Slip path-traversal protection and MD5 checksum verification.
+- **Clean CLI & State Tracking** — Tracks installed versions and extracted folders in `.wowupdater-state.json`, with `--dry-run`, `status`, `list`, `add`, `remove --purge`, and `--json` output.
 
+---
 
+## Installation
 
+### Build from source
 
+Requires Go 1.23 or newer:
 
-## Continuous integration
+```sh
+git clone https://github.com/scottdensmore/wowupdater.git
+cd wowupdater
+go build -o wowupdater ./cmd/wowupdater
+```
 
-Offline checks parse every Ruby file and run nine synthetic regression cases for local version records, independent addon dependency lists and both XML listeners. Each case owns a newly generated temporary directory; the suite never loads the updater, download helper, ZIP helper or configured addon list. It uses preinstalled Ruby/REXML without installing tools or gems.
+Or install directly into `$GOPATH/bin`:
 
-This validates the model/parser subset only. Updater startup, the legacy `rdoc/usage` and `zip/zipfilesystem` dependencies, provider/network compatibility, downloads and extraction are not validated. CI never accesses game directories or real addon services, uses API credentials, or updates installed addons. Application source and user configuration remain unchanged.
+```sh
+go install github.com/scottdensmore/wowupdater/cmd/wowupdater@latest
+```
+
+---
+
+## Quick Start
+
+1. **Create or edit `addons.yaml`** (or run `wowupdater init`):
+
+   ```yaml
+   flavor: retail
+
+   wowinterface:
+     BigWigs: "5086"
+
+   github:
+     Details: Tercioo/Details-Damage-Meter
+
+   curseforge:
+     WeakAuras: "65387"
+   ```
+
+2. **Check for available updates** (dry run):
+
+   ```sh
+   ./wowupdater status
+   ```
+
+3. **Install / update all configured addons**:
+
+   ```sh
+   ./wowupdater update
+   ```
+
+---
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+| `wowupdater update` *(default)* | Download and install available addon updates |
+| `wowupdater status` *(alias `check`)* | Check for updates without modifying any files |
+| `wowupdater list` | Show configured addons and locally installed versions |
+| `wowupdater init` | Generate a starter `addons.yaml` file |
+| `wowupdater add <provider> <name> <target>` | Add an addon to `addons.yaml` |
+| `wowupdater remove [--purge] <name>` | Remove an addon from `addons.yaml` (and optionally delete its folders) |
+| `wowupdater version` | Print the `wowupdater` version |
+
+### Common Flags
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-c`, `--config` | `addons.yaml` | Path to YAML configuration file |
+| `-p`, `--wowpath` | OS default | Path to WoW install, a `_flavor_` folder, or `Interface/AddOns` |
+| `-f`, `--flavor` | `retail` | Target client flavor (`retail`, `classic`, `classic_era`, `ptr`, `xptr`, `beta`, `classic_ptr`) |
+| `-n`, `--dry-run` | `false` | Check for updates without downloading or extracting |
+| `--force` | `false` | Reinstall addons even if local and remote versions match |
+| `-j`, `--concurrency` | `6` | Number of parallel workers |
+| `--json` | `false` | Emit machine-readable JSON output |
+
+---
+
+## Providers & Environment Variables
+
+| Provider | Config Value | Notes |
+| --- | --- | --- |
+| `wowinterface` | Numeric file ID (e.g. `"5086"`) | Uses public MMOUI JSON API; verifies MD5 automatically |
+| `github` | `owner/repo` slug | Selects flavor-appropriate `.zip` release asset; optional `GITHUB_TOKEN` raises rate limits |
+| `curseforge` | Numeric mod ID | Uses CurseForge v1 API; requires `CURSEFORGE_API_KEY` env var |
+
+### Default WoW Paths
+
+- **macOS:** `/Applications/World of Warcraft/<flavor>/Interface/AddOns`
+- **Windows:** `C:\Program Files (x86)\World of Warcraft\<flavor>\Interface\AddOns`
+- **Override:** Pass `-p /path/to/wow` or set `WOW_PATH` in your environment.
+
+---
+
+## Development
+
+Run the full test suite and race detector:
+
+```sh
+go vet ./...
+go test -race -v ./...
+```
